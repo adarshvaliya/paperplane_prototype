@@ -41,6 +41,16 @@ public class PaperPlaneController : MonoBehaviour
 
     private Rigidbody rb;
     private float glideTimer = 0f;
+    private float distanceTraveled = 0f;
+    private Vector3 lastPosition;
+    public UIManager uiManager;
+
+    public GameObject coinPrefab; // Reference to the coin prefab
+    public float coinSpawnInterval = 5f; // Time interval between coin spawns
+    public float coinSpawnDistance = 10f; // Distance from the plane to spawn coins
+    public float coinSpawnHeight = 2f; // Height at which coins are spawned
+
+    private float coinSpawnTimer = 0f;
 
     void Start()
     {
@@ -51,6 +61,8 @@ public class PaperPlaneController : MonoBehaviour
         startPosition = transform.position;
         startRotation = transform.rotation;
         rb.isKinematic = false;
+        lastPosition = transform.position;
+        uiManager = FindObjectOfType<UIManager>();
     }
 
     void Update()
@@ -75,6 +87,8 @@ public class PaperPlaneController : MonoBehaviour
                 MovePlane();
                 HandleBoost();
                 HandleGlide();
+                CalculateDistance();
+                HandleCoinSpawning();
             }
 
             if (fuelBar != null)
@@ -206,6 +220,20 @@ public class PaperPlaneController : MonoBehaviour
         }
     }
 
+    void CalculateDistance()
+    {
+        if (isLaunched)
+        {
+            distanceTraveled += Vector3.Distance(transform.position, lastPosition);
+            lastPosition = transform.position;
+
+            if (uiManager != null)
+            {
+                uiManager.UpdateScore((int)distanceTraveled);
+            }
+        }
+    }
+
     void OnCollisionEnter(Collision collision)
     {
         if (!hasCrashed && (collision.gameObject.CompareTag("Ground") || collision.gameObject.CompareTag("Terrain")))
@@ -213,6 +241,12 @@ public class PaperPlaneController : MonoBehaviour
             hasCrashed = true;
             StopPlaneMovement();
             StartCoroutine(RestartAfterDelay());
+
+            if (uiManager != null)
+            {
+                Debug.Log("Check HighScore");
+                uiManager.CheckAndSetHighScore();
+            }
         }
     }
 
@@ -239,8 +273,35 @@ public class PaperPlaneController : MonoBehaviour
         isBoosting = false;
         isLaunched = false;
         glideTimer = 0f;
-
         rb.isKinematic = false; // Re-enable physics interactions
         Debug.Log("Game restarted.");
+        uiManager.RestartGame();
+    }
+
+    void HandleCoinSpawning()
+    {
+        if (isLaunched)
+        {
+            coinSpawnTimer += Time.deltaTime;
+            if (coinSpawnTimer >= coinSpawnInterval)
+            {
+                SpawnCoin();
+                coinSpawnTimer = 0f;
+            }
+        }
+    }
+
+    void SpawnCoin()
+    {
+        if (coinPrefab != null)
+        {
+            Vector3 spawnPosition = transform.position + transform.forward * coinSpawnDistance;
+            spawnPosition.y += coinSpawnHeight;
+            Instantiate(coinPrefab, spawnPosition, Quaternion.identity);
+        }
+        else
+        {
+            Debug.LogWarning("Coin prefab is not assigned.");
+        }
     }
 }
